@@ -100,6 +100,7 @@ def track_face_crop(
     scene_cut_frames = []
     crop_cx, crop_cy = None, None
     initialized = False
+    should_snap = False
     prev_track_id = None
 
     for frame_idx, bbox in enumerate(face_bbox_timeline):
@@ -120,7 +121,8 @@ def track_face_crop(
             if cur_track_id is not None:
                 prev_track_id = cur_track_id
 
-        should_snap = is_scene_boundary or is_speaker_switch
+        if is_scene_boundary or is_speaker_switch:
+            should_snap = True
 
         if face is None:
             # No face detected
@@ -134,11 +136,16 @@ def track_face_crop(
             # First face ever: snap instantly
             crop_cx, crop_cy = clamp_crop(face[0], face[1])
             initialized = True
+            should_snap = False  
             per_frame.append((crop_cx, crop_cy))
             continue
 
         if should_snap:
             scene_cut_frames.append(frame_idx)
+            crop_cx, crop_cy = clamp_crop(face[0], face[1])
+            should_snap = False
+            per_frame.append((crop_cx, crop_cy))
+            continue
 
         face_x, face_y = face
 
@@ -146,8 +153,8 @@ def track_face_crop(
         dx = face_x - crop_cx
         dy = face_y - crop_cy
 
-        need_move_x = abs(dx) > 0
-        need_move_y = abs(dy) > 0
+        need_move_x = abs(dx) > dz_half_w
+        need_move_y = abs(dy) > dz_half_h
 
         if not need_move_x and not need_move_y:
             # Face within dead zone — hold position
@@ -168,7 +175,7 @@ def track_face_crop(
             if dy > 0:
                 target_cy = face_y - dz_half_h
             else:
-                target_cy = face_y + dz_half_h
+                target_cy = face_y + dz_half_h  
 
         crop_cx += smoothing * (target_cx - crop_cx)
         crop_cy += smoothing * (target_cy - crop_cy)

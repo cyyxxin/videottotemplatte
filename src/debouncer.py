@@ -37,4 +37,41 @@ def debounce_speaker_ids(speaker_track_ids, min_hold_frames=15):
         >>> debounce_speaker_ids([None]*10 + [0]*50, min_hold_frames=15)
         [None]*10 + [0]*50  # None segments are untouched
     """
-    raise NotImplementedError("TODO: Implement this function — see docstring for spec")
+    # raise NotImplementedError("TODO: Implement this function — see docstring for spec")
+
+    if not speaker_track_ids:
+        return []
+
+    runs = []
+    curr_id = speaker_track_ids[0]
+    start = 0
+    for i, track_id in enumerate(speaker_track_ids[1:], 1):
+        if track_id != curr_id:
+            runs.append({"id": curr_id, "start": start, "len": i - start})
+            curr_id = track_id
+            start = i
+    runs.append({"id": curr_id, "start": start, "len": len(speaker_track_ids) - start})
+
+    debounced = list(speaker_track_ids)
+    
+    for i, r in enumerate(runs):
+        if r["id"] is None or r["len"] >= min_hold_frames:
+            continue
+
+        prev_id = None
+        for j in range(i - 1, -1, -1):
+            if runs[j]["id"] is not None:
+                prev_id = runs[j]["id"]
+                break
+
+        next_id = None
+        for j in range(i + 1, len(runs)):
+            if runs[j]["id"] is not None:
+                next_id = runs[j]["id"]
+                break
+
+        if prev_id == next_id and prev_id is not None:
+            for f in range(r["start"], r["start"] + r["len"]):
+                debounced[f] = prev_id
+
+    return debounced
